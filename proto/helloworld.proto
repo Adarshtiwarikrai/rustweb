@@ -1,0 +1,43 @@
+syntax = "proto3";
+package helloworld;
+
+service Greeter {
+    rpc SayHello (HelloRequest) returns (HelloReply);
+    rpc area (AreaRequest) returns (AreaResponse);
+    rpc auth (AuthRequest) returns (AuthResponse);
+    rpc name (stream NameRequest) returns (stream NameResponse);
+
+}
+
+message HelloRequest {
+   string name = 1;
+}
+
+message HelloReply {
+   string message = 1;
+}
+message AreaRequest {
+   int32 length=1;
+   int32 breath=2;
+}
+message AreaResponse {
+    int32 area=1;
+    string reply=2;
+}
+message AuthRequest {
+   int32 length=1;
+}
+message AuthResponse {
+    repeated AllUser user = 1;
+}
+
+message AllUser {
+    string email = 1;
+    string password = 2;
+}
+message NameRequest{
+    string user_first=1;
+}
+message NameResponse{
+    string user_name=1;
+}
