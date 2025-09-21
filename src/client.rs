@@ -15,7 +15,7 @@ async fn message(client: &mut GreeterClient<tonic::transport::Channel>)->Result<
         yield NameRequest {
             user_first: format!("Adarsh{}", a),
         };
-        }
+        } 
     };
     
     let response = client.name(tonic::Request::new(stream)).await?;

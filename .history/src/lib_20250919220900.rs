@@ -1,0 +1,87 @@
+use std::fs::OpenOptions;
+use std::io::Write;
+use std::sync::Mutex;
+use windows::Win32::Foundation::HWND;
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Threading::GetCurrentProcessId;
+use std::thread;
+use std::time::{Duration, Instant};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow,I
+    CallNextHookEx, GetWindowTextW, HCBT_ACTIVATE, HCBT_DESTROYWND, HCBT_MINMAX,
+    HSHELL_ACCESSIBILITYSTATE, HSHELL_ACTIVATESHELLWINDOW, HSHELL_APPCOMMAND, HSHELL_ENDTASK,
+    HSHELL_GETMINRECT, HSHELL_LANGUAGE, HSHELL_REDRAW, HSHELL_SYSMENU, HSHELL_TASKMAN,
+    HSHELL_WINDOWACTIVATED, HSHELL_WINDOWCREATED, HSHELL_WINDOWDESTROYED,
+};
+
+static LOG_MUTEX: Mutex<()> = Mutex::new(());
+
+fn log_message(message: &str) {
+    let _lock = LOG_MUTEX.lock().unwrap();
+    if let Ok(mut file) = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open("C:\\temp\\satsunday.txt")
+    {
+        let pid = unsafe { GetCurrentProcessId() };
+        let _ = writeln!(file, "[PID:{}] {}", pid, message);
+        let _ = file.flush();
+    }
+}
+
+fn get_window_title(hwnd: HWND) -> String {
+    unsafe {
+        let mut title = [0u16; 256];
+        let title_len = GetWindowTextW(hwnd, &mut title);
+        if title_len > 0 {
+            String::from_utf16_lossy(&title[..title_len as usize])
+        } else {
+            "<no title>".to_string()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn ShellHookProc(
+    code: i32,
+    w_param: WPARAM,
+    l_param: LPARAM,
+) -> LRESULT {
+    // Log every call
+
+    if code >= 0 {
+        let hwnd = HWND(l_param.0 as *mut core::ffi::c_void);
+         let e = unsafe { GetForegroundWindow() };
+        let title = get_window_title(e);
+        if code == HCBT_ACTIVATE.try_into().unwrap() {
+            thread::sleep(Duration::from_secs(20));
+            log_message(&format!(
+                "SHELL: Window Created - '{}' (HWND: {:?})",
+                title, hwnd.0
+            ));
+        } else if code == HCBT_DESTROYWND.try_into().unwrap() {
+            log_message(&format!(
+                "SHELL: Window destroyed - '{}' (HWND: {:?})",
+                title, hwnd.0
+            ));
+        } else if code == HCBT_MINMAX.try_into().unwrap() {
+            log_message(&format!(
+                "SHELL: Window MinMax - '{}' (HWND: {:?})",
+                title, hwnd.0
+            ));
+        }
+    }
+
+    CallNextHookEx(None, code, w_param, l_param)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "system" fn DllMain(
+    _hinst_dll: windows::Win32::Foundation::HINSTANCE,
+    fdw_reason: u32,
+    _reserved: *mut core::ffi::c_void,
+) -> i32 {
+    let pid = GetCurrentProcessId();
+
+    1
+}
